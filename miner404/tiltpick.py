@@ -14,11 +14,11 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 ELEV = (0, 10, 20, 30, 40)
-G = 128  # normalised comparison grid
+G = 128
 SHADE_W, FIT_MIN, GAIN_MIN = 0.5, 0.5, 0.05
-MP_GAIN_MIN = 0.03  # mp: the lower bar of the fork's photo pitch
-MP_PITCH = {10: 15, 20: 15, 30: 22, 40: 22}  # mp: best elevation -> pitch
-MP_TOP = 0.65  # mp: mid-height band upper limit (height / max(width, depth))
+MP_GAIN_MIN = 0.03
+MP_PITCH = {10: 15, 20: 15, 30: 22, 40: 22}
+MP_TOP = 0.65
 TILE = 256
 LOW_LINE = re.compile(r"  if \(__low\.y < 0\.5 \* Math\.max\(__low\.x, __low\.z\)[^\n]*\) root\.rotation\.x = \d+ \* Math\.PI / 180;\n")
 
@@ -193,14 +193,14 @@ def add_mid_tilt(source: str | None, image: bytes, render_grid, passthrough: tup
             return source
         angle, info = mid_angle(image, split_grid(render_grid(source[:m.start()] + source[m.end():])))
         if not angle:
-            mild = mild_pitch(info)  # mp
+            mild = mild_pitch(info)
             if not mild:
                 return source
             line = (f"  else if (__low.y >= 0.5 * Math.max(__low.x, __low.z) && __low.y < {MP_TOP} * Math.max(__low.x, __low.z) && Math.min(__low.x, __low.z) >= 0.25 * Math.max(__low.x, __low.z)) "
                     f"root.rotation.x = {mild} * Math.PI / 180;\n")
             return source[:m.end()] + line + source[m.end():]
-        line = (f"  else if (__low.y >= 0.5 * Math.max(__low.x, __low.z) && __low.y < 0.55 * Math.max(__low.x, __low.z)) root.rotation.x = 30 * Math.PI / 180;\n"
-                f"  else if (__low.y >= 0.55 * Math.max(__low.x, __low.z) && __low.y < 0.63 * Math.max(__low.x, __low.z)) root.rotation.x = {angle} * Math.PI / 180;\n")
+        line = (f"  else if (__low.y >= 0.5 * Math.max(__low.x, __low.z) && __low.y < 0.55 * Math.max(__low.x, __low.z) && Math.min(__low.x, __low.z) >= 0.25 * Math.max(__low.x, __low.z)) root.rotation.x = 30 * Math.PI / 180;\n"
+                f"  else if (__low.y >= 0.55 * Math.max(__low.x, __low.z) && __low.y < 0.63 * Math.max(__low.x, __low.z) && Math.min(__low.x, __low.z) >= 0.25 * Math.max(__low.x, __low.z)) root.rotation.x = {angle} * Math.PI / 180;\n")
         return source[:m.end()] + line + source[m.end():]
     except passthrough:
         raise
