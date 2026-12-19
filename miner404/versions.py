@@ -85,3 +85,9 @@ for _i in range(3 - 1, min(5, len(_RH))):
     if _RH[_i].rewrites and _RH[_i].rewrites[0][0] == "gpt-6.2-sol":
         _RH[_i] = _replace(_RH[_i], rewrites=(("gpt-6.2-sol", "high"),), fallback=None)
 ACTIVE_PLAN = _replace(ACTIVE_PLAN, steps=tuple(_RH))
+
+
+_T6 = list(ACTIVE_PLAN.steps)
+assert len(_T6) == 10 and not any(_x.patch for _x in _T6)
+_T6 = _T6[:8] + [_replace(_T6[8], rewrites=(("gpt-6.3-astra", "high"),), fallback=None, patch=True)] * 6
+ACTIVE_PLAN = _replace(ACTIVE_PLAN, steps=tuple(_T6))

@@ -123,3 +123,41 @@ def side_by_side(photo: Image.Image, view: bytes) -> bytes:
     sheet = Image.new("RGB", (2 * size + 6, size), (255, 255, 255))
     sheet.paste(left, (0, 0)); sheet.paste(right.resize((size, size)), (size + 6, 0))
     return to_jpeg(sheet)
+
+
+def texture_regions(photo: Image.Image) -> tuple[bytes, str] | None:
+    """Find two nonoverlapping windows with sustained interior detail."""
+    w, h = photo.size
+    if min(w, h) < 320:
+        return None
+    size = 192
+    a = np.asarray(photo.convert("RGB").resize((size, size), Image.Resampling.LANCZOS), dtype=np.float32)
+    rim = np.concatenate((a[0], a[-1], a[:, 0], a[:, -1]))
+    mask = np.sum((a - np.median(rim, axis=0)) ** 2, axis=2) > 30 ** 2
+    energy = np.zeros((size, size), dtype=np.float32)
+    for axis in (0, 1):
+        for shift in (1, -1):
+            other = np.roll(a, shift, axis=axis)
+            edge = np.sqrt(np.mean((a - other) ** 2, axis=2))
+            energy += np.minimum(48, np.maximum(0, edge - 8)) * mask * np.roll(mask, shift, axis=axis)
+    energy[[0, -1], :] = energy[:, [0, -1]] = 0
+    side = size // 3
+    area = np.pad(energy.cumsum(0).cumsum(1), ((1, 0), (1, 0)))
+    score = area[side:, side:] - area[side:, :-side] - area[:-side, side:] + area[:-side, :-side]
+    peaks = []
+    for _ in range(2):
+        y, x = map(int, np.unravel_index(np.argmax(score), score.shape))
+        if score[y, x] < side * side * 2:
+            break
+        peaks.append((x, y))
+        score[max(0, y - side + 1):y + side, max(0, x - side + 1):x + side] = -1
+    if not peaks:
+        return None
+    cells = []
+    sheet = Image.new("RGB", (448 * len(peaks) + 6 * (len(peaks) - 1), 448), "white")
+    for i, (x, y) in enumerate(peaks):
+        box = (x*w//size, y*h//size, (x+side)*w//size, (y+side)*h//size)
+        tile = photo.crop(box).resize((448, 448), Image.Resampling.LANCZOS)
+        sheet.paste(tile, (i * 454, 0))
+        cells.append(f"({(x+side//2)/size:.0%} across, {(y+side//2)/size:.0%} down)")
+    return to_jpeg(sheet), ", ".join(cells)
